@@ -1,6 +1,5 @@
 #lang racket
 
-;; imports as string, so need to change to number
 (define testlines (map string->list (file->lines "test_input"))) ;; list of lists of instructions
 (define lines (first (map string->list (file->lines "input")))) ;; list of instructions
 
