@@ -1,9 +1,9 @@
 #lang racket
 
-(define testlines (map string->list (file->lines "test_input"))) ;; list of lists of instructions
-(define testlines2 (map string->list (file->lines "test_input2"))) ;; list of lists of instructions
+(define testlines (map string->list (file->lines "test_input")))
+(define testlines2 (map string->list (file->lines "test_input2")))
 
-(define lines (map string->list (file->lines "input"))) ;; list of instructions
+(define lines (map string->list (file->lines "input")))
 
 ;; (define (lines->grid lines)
 ;; Put them in a grid represented by nested hashes
