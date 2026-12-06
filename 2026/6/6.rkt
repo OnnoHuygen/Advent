@@ -170,12 +170,36 @@
                    [path1 (follow (first options) target ring initial-id graph)]
                    [path2 (follow (first (rest options)) target ring initial-id graph)])
               (append (list initial-id) path1 (list target) (reverse path2)))))
-              ;; (cond
-              ;;   [(> (length path1) (length path2)) path2]
-              ;;   [else path1]))))
     (cond
       [(empty? (rest ring)) ring]
       [else (follow-both (first ring) (first (rest ring)) ring graph)])))
+
+;; Check if the ring is reversed or not
+(define (pin-ring ordered-ring p1 p2)
+  (local ((define (correct-order? ring p1 p2)
+            (cond
+              [(= (first ring) p1) true]
+              [(= (first ring) p2) false]
+              [else (correct-order? (rest ring) p1 p2)]))
+          (define (pin-ring ring p1 p2)
+            (cond
+              [(correct-order? ring p1 p2) ring]
+              [else (reverse ring)])))
+    (pin-ring ordered-ring p1 p2)))
+
+(define (pin-ring-adjacent ordered-ring pin adjacent)
+  (local ((define (correct-order? ring pin adjacent)
+            (cond
+              [(or (empty? ring) (empty? (rest ring)))
+               true]
+              [(and (= (first ring) pin)
+                    (= (first (rest ring)) adjacent)) true]
+              [(= (first ring) pin) false]
+              [else (correct-order? (rest ring) pin adjacent)])))
+    (cond
+      [(correct-order? ordered-ring pin adjacent)
+       ordered-ring]
+      [else (reverse ordered-ring)])))
 
 (define (cycle-to ring val) ;; cycle to start with specific id
   (cond
@@ -195,26 +219,42 @@
 ;; The 1 is 10th from the right on top of the ring (from given coordinates 1 and 3).
 ;; The ring with distance 4 to edge has total size 4*32
 ;; Thus the top-middle should be seven steps away following the ring.
-(define middle-top-ring-4 
-  (nth (reverse (cycle-to (order-ring (hash-ref dist 4) graph) 1)) 6))
-;; This then corresponds to coordinates (40,30)
+(define pins-ring-4
+  (let* ([por (pin-ring (order-ring (hash-ref dist 4) graph) 1 3)]
+         [p1 (nth (reverse (cycle-to por 1)) 6)]
+         [p2 (nth (reverse (cycle-to por 1)) 5)])
+    (list p1 p2)))
+;; these two pins denote the center top point and the right adjacent point and can be used to fit the ring.
 
-(define (get-ring-pins graph distance-hash centerpin-id centerpin-x centerpin-y centerpin-dist)
-  (local ((define (get-new-pins graph distance-hash pin-id pin-x pin-y new-distance resulthash direction)
+
+;; This then corresponds to coordinates (40,30)
+(define second-pin (first (rest (pin-ring (order-ring (hash-ref dist 4) graph) 1 3))))
+
+(define (get-ring-pins graph distance-hash centerpin-id centerpin-x centerpin-y centerpin-dist centerpin-adjacent)
+  (local ((define (get-new-pins graph distance-hash pin-id pin-x pin-y new-distance resulthash direction pin-adjacent)
             (cond
               [(or (< new-distance 0)
                    (> new-distance (foldl max 0 (hash-keys distance-hash)))) resulthash]
-              [else (let* ([new-pin (first (filter (lambda (el) (is-element? el (hash-ref graph pin-id)))
+              [(= new-distance (foldr max 0 (hash-keys distance-hash)))
+               (let* ([new-pin (first (filter (lambda (el) (is-element? el (hash-ref graph pin-id)))
                                                    (hash-ref distance-hash new-distance)))])
                       (get-new-pins graph distance-hash
                                       new-pin pin-x (direction pin-y 1) (direction new-distance 1)
-                                      (hash-set resulthash new-pin (list pin-x (direction pin-y 1) new-distance)) direction))])))
+                                      (hash-set resulthash new-pin (list pin-x (direction pin-y 1) new-distance new-pin)) direction new-pin))]
+              [else (let* ([new-pin (first (filter (lambda (el) (is-element? el (hash-ref graph pin-id)))
+                                                   (hash-ref distance-hash new-distance)))]
+                           [new-pin-adjacent
+                            (first (filter (lambda (el) (is-element? el (hash-ref graph pin-adjacent)))
+                                                   (hash-ref distance-hash new-distance)))])
+                      (get-new-pins graph distance-hash
+                                      new-pin pin-x (direction pin-y 1) (direction new-distance 1)
+                                      (hash-set resulthash new-pin (list pin-x (direction pin-y 1) new-distance new-pin-adjacent)) direction new-pin-adjacent))])))
     (get-new-pins graph distance-hash centerpin-id centerpin-x centerpin-y (- centerpin-dist 1)
                   (get-new-pins graph distance-hash centerpin-id centerpin-x centerpin-y (+ centerpin-dist 1)
-                                (hash-set (make-immutable-hash) centerpin-id (list centerpin-x centerpin-y centerpin-dist)) +)
-                  -)))
+                                (hash-set (make-immutable-hash) centerpin-id (list centerpin-x centerpin-y centerpin-dist centerpin-adjacent)) + centerpin-adjacent)
+                  - centerpin-adjacent)))
 
-(define pins (get-ring-pins graph dist 684 40 30 4))
+(define pins (get-ring-pins graph dist (first pins-ring-4) 40 30 4 (first (rest pins-ring-4))))
 
 (define (add-ordered-ring ordered-ring pin-id pin-x pin-y coordinate-hash)
   (local ((define (add-ordered-ring ordered-ring x y coordinate-hash ring-size counter)
@@ -250,16 +290,17 @@
               [else (let* ([newpin (hash-ref pinhash (first pins))]; newpin is a list
                            [newx (first newpin)]
                            [newy (first (rest newpin))]
-                           [newdist (first (rest (rest newpin)))])
+                           [newdist (first (rest (rest newpin)))]
+                           [newadjacent (first (rest (rest (rest newpin))))])
                       (fill-coordinates dist-hash
-                                        (add-ordered-ring (reverse (order-ring (hash-ref dist-hash newdist) graph))
+                                        (add-ordered-ring (pin-ring-adjacent (order-ring (hash-ref dist-hash newdist) graph) (first pins) newadjacent)
                                                           (first pins) newx newy coordinate-hash)
                                         graph (rest pins) pinhash))])))
     (fill-coordinates dist-hash coordinate-hash graph (hash-keys pinhash) pinhash)))
 
 (define testcoordinates (make-coordinate-hash 5 10 10))
 (define coordinates (make-coordinate-hash 41 20 26))
-(define testpins (get-ring-pins testgraph testdist 8 12 11 1))
+(define testpins (get-ring-pins testgraph testdist 8 12 11 1 9))
 
 (define filled-coordinates (fill-coordinates dist coordinates graph pins))
 (define test-filled (fill-coordinates testdist testcoordinates testgraph testpins))
