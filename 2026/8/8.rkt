@@ -58,14 +58,9 @@
          [rst (get-rest digit-index N seed-len)])
       (refer-index digit-index N rst))))
 
-(define (nth alist N)
-  (cond
-    [(= N 1) (first alist)]
-    [else (nth (rest alist) (- N 1))]))
-
 (define (get-token index seed)
   (cond
-    [(<= index (length seed)) (nth seed index)]
+    [(<= index (length seed)) (list-ref seed (- index 1))]
     [else (get-token (back-ref index (length seed)) seed)]))
 
 (define answer2 (foldr string-append "" (map string (map (lambda (el) (get-token el seed)) (range start (+ start len))))))
