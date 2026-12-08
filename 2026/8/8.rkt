@@ -37,21 +37,6 @@
 (define start (+ 100000000000000 (string->number (first (rest (string-split (first (rest lines)) ": "))))))
 (define len (string->number (first (rest (string-split (first (rest (rest lines))) ": ")))))
 
-;; get N using N(N+1)/2 = start
-(define N (ceiling (+ (/ -1 2) (sqrt (+ (/ 1 4) (* 2 start))))))
-
-(define (get-N index seed-len) ; start of block
-  (cond
-    [(< index seed-len) 0]
-    [else (inexact->exact (ceiling (+ (/ -1 2) (sqrt (- (/ 1 4) (* 2 (- seed-len index)))))))]))
-          (define (get-rest index N seed-len)
-            (cond
-              [(< N 1) index]
-              [else (- index (+ seed-len (/ (* (- N 1) N) 2)))]))
-
-(define (refer-index index N rst)
-  (+ N (- N rst)))
-
 ;; ;; Idea: it should be relatively easy to refer a digit index back to a previous index
 ;; ;; Then we do this recursively until the index <= the seed length, so we can get the nr
 (define (back-ref digit-index seed-len)
@@ -64,10 +49,10 @@
           (define (get-rest index N seed-len)
             (cond
               [(or (<= index seed-len)
-                   (< N 1)) (* -1 index)]
+                   (< N 1)) index]
               [else (- index (+ seed-len (/ (* (- N 1) N) 2)))]))
           (define (refer-index index N rst)
-            (+ N (- N rst)))) ;; this is in fact just -rst, so the refer index is just -rst?
+            (+ N (- N rst)))) 
     (let*
         ([N (get-N digit-index seed-len)]
          [rst (get-rest digit-index N seed-len)])
